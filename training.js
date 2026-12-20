@@ -68,10 +68,11 @@ function focusView(){
  h+='<section class="center"><small>SATZPAUSE</small><strong id="clock" role="timer">'+stamp(Math.ceil((s.end-Date.now())/1000))+'</strong><p>Weiter mit '+names[a.id]+' · Satz '+(done.length+1)+' von '+a.sets+'</p><div class="row"><button onclick="timer(-15)">−15 s</button><button onclick="timer(15)">+15 s</button></div><button class="cta" onclick="timer(0)">Pause beenden</button></section>'+undo
  }else if(a&&!s.review){
  let delay=s.delays[a.id]??a.rest
- h+='<section><small>ÜBUNG '+(s.pos+1)+' / 6 · SATZ '+(done.length+1)+' / '+a.sets+'</small><h1>'+names[a.id]+'</h1><b>'+a.min+'–'+a.max+' Wiederholungen'+(s.pos===5?' je Seite':'')+'</b>'+previous(a)+done.map((r,j)=>'<div class="line">Satz '+(j+1)+'<b>'+r.reps+' × '+r.kg+' kg</b></div>').join('')+'<form onsubmit="logSet(event)"><div class="row">'+[['reps','Wdh.',1],['kg','Gewicht (kg)',0]].map(([key,l,min])=>'<label>'+l+'<input autocomplete="off" type="number" inputmode="'+(min?'numeric':'decimal')+'" min="'+min+'" max="1000" step="'+(min?'1':'any')+'" name="'+key+'" required value="'+(s.inputs[key]??last?.[key]??'')+'" oninput="session.inputs[this.name]=this.value;stash()"></label>').join('')+'</div><label>Pause nach diesem Satz (Sek.)<input type="number" name="delay" min="0" max="900" required value="'+delay+'" oninput="session.delays['+a.id+']=this.value;stash()"></label><button class="cta">Satz speichern</button></form></section><details><summary>Weitere Optionen</summary>'+undo+'<button onclick="skipExercise()">Übung überspringen</button>'+(s.rows.length?'<button onclick="session.review=true;stash();focusView()">Vorzeitig abschließen</button>':'')+'</details>'
+ h+='<section><small>ÜBUNG '+(s.pos+1)+' / 6 · SATZ '+(done.length+1)+' / '+a.sets+'</small><h1>'+names[a.id]+'</h1><b>'+a.min+'–'+a.max+' Wiederholungen'+(s.pos===5?' je Seite':'')+'</b>'+previous(a)+done.map((r,j)=>'<div class="line">Satz '+(j+1)+'<b>'+r.reps+' × '+r.kg+' kg</b></div>').join('')+'<form onsubmit="logSet(event)"><div class="row">'+[['reps','Wdh.',1],['kg','Gewicht (kg)',0]].map(([key,l,min])=>'<label>'+l+'<input autocomplete="off" type="number" inputmode="'+(min?'numeric':'decimal')+'" min="'+min+'" max="1000" step="'+(min?'1':'any')+'" name="'+key+'" required value="'+(s.inputs[key]??last?.[key]??'')+'" oninput="session.inputs[this.name]=this.value;stash()"></label>').join('')+'</div><label>Pause nach diesem Satz (Sek.)<input type="number" name="delay" min="0" max="900" required value="'+delay+'" oninput="session.delays['+a.id+']=this.value;stash()"></label><button class="cta">Satz speichern</button></form></section><details><summary>Weitere Optionen</summary>'+undo+'<button onclick="skipExercise()">Andere Übung vorziehen</button>'+(s.rows.length?'<button onclick="session.review=true;stash();focusView()">Vorzeitig abschließen</button>':'')+'</details>'
  }else{
  h+='<section><small>'+s.rows.length+' SÄTZE</small><h1>Deine Einheit</h1>'+rowsText(s.rows)+'<form onsubmit="endSession(event)">'+effort()+'</form></section>'+undo+(a?'<button onclick="session.review=false;stash();focusView()">Weitertrainieren</button>':'')
  }
+ if(a&&!s.review)h=switcher(s)+h;
  $('main').innerHTML=h;scrollTo(0,0);tick()
 }
 function effort(){return '<label>Wie war die Einheit?<select name="effort"><option>Passend</option><option>Leicht</option><option>Schwer</option></select></label><button class="cta">Training abschließen</button>'}
@@ -81,19 +82,52 @@ function logSet(e){
  if(!a||s.end>Date.now())return
  s.rows.push({id:a.id,kg:+f.get('kg'),reps:+f.get('reps'),sets:1})
  s.inputs={}
- if(s.rows.filter(r=>r.id===a.id).length>=a.sets)s.pos++
+ if(!openExercise(s.pos))goToExercise(nextOpen(1),false)
  s.end=s.pos<6&&+f.get('delay')?Date.now()+1000*f.get('delay'):0
  stash();focusView()
 }
 function undoSet(){
  let r=session.rows.pop()
- session.pos=session.list.findIndex(a=>a.id===r.id);session.end=0;session.review=false
+ goToExercise(session.list.findIndex(a=>a.id===r.id),false);session.end=0;session.review=false
  session.inputs={reps:r.reps,kg:r.kg};stash();focusView()
 }
-function skipExercise(){
- if(session.pos===5&&!session.rows.length)return alert('Noch kein Satz erfasst. Über Ablegen kannst du die Einheit verwerfen.')
- session.pos++;session.inputs={};stash();focusView()
+function openExercise(i){
+ const a=session.list[i]
+ return a&&session.rows.filter(r=>r.id===a.id).length<a.sets
 }
+function nextOpen(direction){
+ for(let j=1;j<=6;j++){
+ const i=(session.pos+direction*j+6)%6
+ if(openExercise(i))return i
+ }
+ return 6
+}
+function goToExercise(i,draw=true){
+ const s=session
+ if(!s||i===s.pos||draw&&!openExercise(i))return
+ s.drafts??={}
+ s.drafts[s.pos]=s.inputs
+ s.pos=i;s.inputs=s.drafts[i]||{}
+ if(draw){stash();focusView()}
+}
+function skipExercise(){
+ const i=nextOpen(1)
+ if(i===session.pos)return alert('Nur noch diese Übung ist offen. Du kannst die Einheit vorzeitig abschließen oder ablegen.')
+ goToExercise(i)
+}
+function switcher(s){
+ return '<div class="switcher"><button aria-label="Vorherige offene Übung" onclick="goToExercise(nextOpen(-1))">‹</button><select aria-label="Übung wechseln" onchange="goToExercise(+this.value)">'+s.list.map((a,i)=>'<option value="'+i+'" '+(i===s.pos?'selected ':'')+(openExercise(i)?'':'disabled')+'>'+names[a.id]+' · '+s.rows.filter(r=>r.id===a.id).length+'/'+a.sets+'</option>').join('')+'</select><button aria-label="Nächste offene Übung" onclick="skipExercise()">›</button></div><div class="hint">Wischen oder Übung auswählen</div>'
+}
+let touchStart
+document.addEventListener('touchstart',e=>{
+ touchStart=session&&session.phase!==3&&session.pos<6&&!session.review&&document.body.classList.contains('focus')&&e.touches.length===1&&!e.target.closest('input,select,button,summary')?e.touches[0]:null
+},{passive:true})
+document.addEventListener('touchend',e=>{
+ if(!touchStart||!session)return
+ const dx=e.changedTouches[0].clientX-touchStart.clientX,dy=e.changedTouches[0].clientY-touchStart.clientY
+ touchStart=null
+ if(Math.abs(dx)>55&&Math.abs(dx)>1.6*Math.abs(dy))goToExercise(nextOpen(dx<0?1:-1))
+},{passive:true})
 function endSession(e){
  e.preventDefault()
  let f=new FormData(e.target),s=session,card=s.phase===3

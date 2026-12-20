@@ -5,6 +5,7 @@ let folder,busy=false,again=false,syncText='Kein Ordner verbunden.'
 function valid(x){
  const num=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max
  return x&&typeof x.d==='string'&&/^\d{4}-\d\d-\d\d$/.test(x.d)&&shiftDate(x.d,0)===x.d&&(
+ x.k==='Zusatz'&&num(x.kcal,0,50000)&&num(x.protein,0,5000)&&typeof x.label==='string'&&x.label.length<=300||
  x.k==='Ziel'&&['mode','duration','rest'].every(k=>x[k]===undefined||num(x[k],0,k==='rest'?4:2))&&num(x.kcal,0,20000)&&num(x.protein,0,1000)&&num(x.work,0,99)&&num(x.mob,0,99)&&[-1,...breakfast].includes(x.b)||
  x.k==='Essen'&&num(x.s,0,2)&&(x.s?mains:breakfast).includes(x.i)&&typeof x.done==='boolean'||
  x.k==='Mobility'&&num(x.i,0,4)&&!x.rows||
@@ -80,7 +81,7 @@ async function sync(){
  const next=merge(records,incoming)
  if(JSON.stringify(next)!==JSON.stringify(records)){
  persist(next)
- if(active!==0&&active!==5)show(active)
+ if(active!==0&&active!==5&&active!==4)show(active)
  }
  let content=JSON.stringify({version:2,records})
  if(content!==own){

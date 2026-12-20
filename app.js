@@ -25,7 +25,7 @@ function mobility(){
 }
 function finish(i){save([...log,{k:'Mobility',d:day(),i}])}
 function report(){
- const count=log.filter(x=>x.d.startsWith(month)&&x.k==='Essen'&&x.done).length,entries=log.filter(x=>x.d.startsWith(month)&&['Kraft','Mobility','Cardio'].includes(x.k)),kraft=entries.filter(x=>x.k==='Kraft'),minutes=entries.reduce((a,x)=>a+(x.k==='Mobility'?flows[x.i][1]:0),0)
+ const count=log.filter(x=>x.d.startsWith(month)&&(x.k==='Essen'&&x.done||x.k==='Zusatz')).length,entries=log.filter(x=>x.d.startsWith(month)&&['Kraft','Mobility','Cardio'].includes(x.k)),kraft=entries.filter(x=>x.k==='Kraft'),minutes=entries.reduce((a,x)=>a+(x.k==='Mobility'?flows[x.i][1]:0),0)
  let trends=monthCoach(entries)
  return (completed?'<section class="hero"><small>EINHEIT LOKAL GESPEICHERT</small><h2>Training abgeschlossen</h2><button class="cta" onclick="quickBackup()">In iCloud Drive sichern</button><p id="quickInfo">Mit verbundenem Ordner direkt sichern. Auf dem iPhone „In Dateien sichern“ und iCloud Drive wählen. Die Datei enthält auch Ziele und Ernährung.</p></section>':'')+'<h1>Monatsbilanz</h1><input aria-label="Monat" type="month" value="'+month+'" onchange="if(this.value){month=this.value;show(2)}"><section class="hero"><div class="row"><div><strong>'+kraft.length+'</strong>Krafttrainings</div><div><strong>'+minutes+' min</strong>Mobility</div></div><p>Als gegessen markiert · '+count+'</p>'+trends+'</section><h2>Verlauf</h2>'+(entries.length?entries.reverse().map(x=>'<details><summary>'+x.d.split('-').reverse().join('.')+' · '+(x.k==='Kraft'?labels[x.i/3]:x.k==='Cardio'?'Cardio':flows[x.i][0])+'</summary><p>'+(x.k==='Kraft'?rowsText(x.rows)+x.effort:x.k==='Cardio'?x.minutes+' Minuten':flows[x.i][1]+' Minuten')+'</p><button onclick="removeEntry('+log.indexOf(x)+')">Eintrag löschen</button></details>').join(''):'<p>In diesem Monat gibt es noch keine Einträge.</p>')
 }
@@ -55,11 +55,12 @@ async function downloadLog(){
  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }
 function show(i){
+ if(i===4&&active!==4){foodPage=0;selected=day()}
  document.body.classList.remove('focus')
  if(i!==2)completed=false
  active=i
  $('output').textContent=''
- $('nav').innerHTML=[0,1,4,5,2,3].map(j=>'<button aria-current="'+(i===j)+'" onclick="show('+j+')">'+['Training','Mobility','Monat','Daten','Essen','Ziele'][j]+'</button>').join('')
+ $('nav').innerHTML=[0,1,4,5,2,3].map(j=>'<button aria-current="'+(i===j)+'" onclick="'+(j===4?'foodPage=0;selected=day();':'')+'show('+j+')">'+['Training','Mobility','Monat','Daten','Essen','Ziele'][j]+'</button>').join('')
  $('main').innerHTML=[strength,mobility,report,backup,nutrition,goals][i]()
 
  scrollTo(0,0)

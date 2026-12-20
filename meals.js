@@ -64,7 +64,7 @@ const breakfast=[21,0,1,2,3,4,5,6],mains=[22,23,24,25,26,...Array.from({length:1
 const prefs=()=>log.find(x=>x.k==='Ziel')||{kcal:0,protein:0,work:0,mob:0,b:21}
 const plan=(d,s)=>mealAt(d,s)?.i??(!s&&prefs().b!==-1?prefs().b:s*7+weekday(d))
 function totals(d,done=false){
- return slots.reduce((a,_,s)=>{if(!done||mealAt(d,s)?.done){let f=food[plan(d,s)];a[0]+=f[0];a[1]+=f[1]}return a},[0,0])
+ return slots.reduce((a,_,s)=>{if(!done||mealAt(d,s)?.done){let f=food[plan(d,s)];a[0]+=f[0];a[1]+=f[1]}return a},extraTotals(d))
 }
 function progress(d){
  let g=prefs(),p=totals(d),e=totals(d,true)
@@ -97,23 +97,16 @@ function shopping(){
  return '<label class="check"><input type="checkbox" data-key="'+key+'" '+(localStorage.getItem(key)?'checked':'')+' onchange="this.checked?localStorage.setItem(this.dataset.key,1):localStorage.removeItem(this.dataset.key)">'+line+'</label>'
  }).join('')+'</details>'
 }
-function nutrition(){
+function calendar(){
  let w=weekday(selected)
- return '<section class="hero"><small>DEIN WOCHENPLAN · MISCHKOST</small><h1>'+new Date(selected+'T12:00Z').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})+'</h1><div class="week">'+['Mo','Di','Mi','Do','Fr','Sa','So'].map((l,i)=>'<button aria-current="'+(w===i)+'" onclick="moveDay('+(i-w)+')">'+l+'</button>').join('')+'</div><div class="row"><button onclick="moveDay(-7)">← Woche</button><button onclick="selected=day();show(4)">Heute</button><button onclick="moveDay(7)">Woche →</button></div></section>'+shopping()+progress(selected)+'<p>Eine Portion pro Person. Reis, Nudeln und Getreide sind trocken gewogen. Nährwerte sind grobe Rezeptschätzungen. Für drei Tage die späteren Portionen bei Bedarf einfrieren.</p>'+slots.map((label,s)=>{
- const done=mealAt(selected,s)?.done,id=plan(selected,s)
- let choices=[...(s?mains:breakfast)],g=prefs()
- if(g.protein||g.kcal){
- const score=i=>[g.kcal,g.protein].reduce((a,t,j)=>a+(t?Math.abs(t-totals(selected)[j]+food[id][j]-food[i][j])/t:0),0)
- choices.sort((a,b)=>score(a)-score(b))
- }
- return '<section id="slot'+s+'"><small>'+label.toUpperCase()+'</small><h2>'+meals[id][0]+'</h2><b>ca. '+food[id][0]+' kcal · '+food[id][1]+' g Eiweiß</b><p>'+meals[id][1]+'</p><p>'+basket([id]).join(' · ')+'</p>'+(!done?'<label>Rezept wählen'+(g.kcal||g.protein?' · nach Zielnähe sortiert':'')+'<select aria-label="'+label+'" onchange="assign('+s+',+this.value,1)">'+options(choices,id)+'</select></label>'+(s?'<details><summary>Meal Prep · 3 Portionen</summary><p>'+basket([id,id,id]).join(' · ')+'</p><button onclick="assign('+s+','+id+',3)">Für '+dateShort(selected)+' bis '+dateShort(shiftDate(selected,2))+' einplanen</button></details>':''):'')+(selected<=day()?'<button class="cta" onclick="assign('+s+','+id+',1,'+!done+')">'+(done?'✓ Gegessen · ändern':'Als gegessen markieren')+'</button>':'')+'</section>'
- }).join('')
+ return '<section class="hero"><small>DEIN WOCHENPLAN · MISCHKOST</small><h1>'+new Date(selected+'T12:00Z').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})+'</h1><div class="week">'+['Mo','Di','Mi','Do','Fr','Sa','So'].map((l,i)=>'<button aria-current="'+(w===i)+'" onclick="moveDay('+(i-w)+')">'+l+'</button>').join('')+'</div><div class="row"><button onclick="moveDay(-7)">← Woche</button><button onclick="selected=day();show(4)">Heute</button><button onclick="moveDay(7)">Woche →</button></div></section>'
 }
 function moveDay(n){selected=shiftDate(selected,n);show(4)}
 function assign(s,i,n,done=false){
  let dates=Array.from({length:n},(_,j)=>shiftDate(selected,j))
- if(n>1&&dates.some(d=>mealAt(d,s)?.done))return alert('Bereits gegessene Mahlzeiten bleiben erhalten. Wähle einen anderen Zeitraum.')
+ if((n>1||i!==plan(selected,s))&&dates.some(d=>mealAt(d,s)?.done))return alert('Bereits gegessene Mahlzeiten bleiben erhalten. Wähle einen anderen Zeitraum.')
  if(n>1&&dates.some(d=>mealAt(d,s)&&plan(d,s)!==i)&&!confirm('Andere geplante Rezepte in diesen drei Tagen ersetzen?'))return
+ if(n>1)foodPage=1
  save([...log.filter(x=>!(x.k==='Essen'&&x.s===s&&dates.includes(x.d))),...dates.map(d=>({d,k:'Essen',s,i,done}))],4)
  $('#slot'+s)?.scrollIntoView?.()
 }
