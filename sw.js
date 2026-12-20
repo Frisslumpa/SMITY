@@ -1,4 +1,4 @@
-const version='fit2027-v3'
+const version='fit2027-v4'
 self.oninstall=e=>e.waitUntil(caches.open(version).then(c=>c.addAll(['./','index.html','app.js','meals.js','sync.js','manifest.webmanifest','192.png','512.png'].map(path=>new Request(path,{cache:'reload'})))).then(()=>self.skipWaiting()))
 self.onactivate=e=>e.waitUntil(self.clients.claim())
 self.onfetch=e=>{

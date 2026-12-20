@@ -5,12 +5,13 @@ let folder,busy=false,again=false,syncText='Kein Ordner verbunden.'
 function valid(x){
  const num=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max
  return x&&typeof x.d==='string'&&/^\d{4}-\d\d-\d\d$/.test(x.d)&&shiftDate(x.d,0)===x.d&&(
- x.k==='Essen'&&num(x.s,0,2)&&num(x.i,x.s*7,x.s*7+6)&&typeof x.done==='boolean'||
+ x.k==='Ziel'&&num(x.kcal,0,20000)&&num(x.protein,0,1000)&&num(x.work,0,99)&&num(x.mob,0,99)&&[-1,...breakfast].includes(x.b)||
+ x.k==='Essen'&&num(x.s,0,2)&&(x.s?mains:breakfast).includes(x.i)&&typeof x.done==='boolean'||
  x.k==='Mobility'&&num(x.i,0,4)&&!x.rows||
  x.k==='Kraft'&&[0,3].includes(x.i)&&['Passend','Schwer','Leicht'].includes(x.effort)&&Array.isArray(x.rows)&&x.rows.length>0&&x.rows.length<=3&&x.rows.every(r=>num(r.id,0,5)&&num(r.reps,1,1000)&&num(r.sets,1,1000)&&Number.isFinite(r.kg)&&r.kg>=0&&r.kg<=1000))
 }
 function upgrade(items){
- return items.map((x,j)=>({...x,id:x.k==='Essen'?'meal-'+x.d+'-'+x.s:x.id||uid(),t:x.t||Date.now()+j}))
+ return items.map((x,j)=>({...x,id:x.k==='Ziel'?'goals':x.k==='Essen'?'meal-'+x.d+'-'+x.s:x.id||uid(),t:x.t||Date.now()+j}))
 }
 function merge(a,b){
  let map=new Map()
@@ -26,7 +27,7 @@ function persist(items){
  records=items;log=items.filter(x=>!x.deleted)
 }
 function update(next){
- let now=Date.now(),ids=new Set(next.map(x=>x.k==='Essen'?'meal-'+x.d+'-'+x.s:x.id))
+ let now=Date.now(),ids=new Set(next.map(x=>x.k==='Ziel'?'goals':x.k==='Essen'?'meal-'+x.d+'-'+x.s:x.id))
  const changes=log.filter(x=>!ids.has(x.id)).map(x=>({...x,deleted:true,t:Math.max(now,x.t+1)}))
  for(let x of next.filter(x=>!x.id)){
  let item=upgrade([x])[0],old=records.find(r=>r.id===item.id)
@@ -78,13 +79,14 @@ async function sync(){
  const next=merge(records,incoming)
  if(JSON.stringify(next)!==JSON.stringify(records)){
  persist(next)
- if(active!==0)show(active)
+ if(active!==0&&active!==5)show(active)
  }
  let content=JSON.stringify({version:2,records})
  if(content!==own){
  let h=await folder.getFileHandle(name,{create:true}),out=await h.createWritable()
  await out.write(content);await out.close()
  }
+ if(await (await (await folder.getFileHandle(name)).getFile()).text()!==content)throw Error()
  message('Ordner abgeglichen · '+new Date().toLocaleTimeString('de-DE'))
  }catch{message('Abgleich fehlgeschlagen. Dateien und Ordnerrechte prüfen. Deine Eingaben bleiben lokal.')}
  finally{busy=false;if(again){again=false;sync()}}
