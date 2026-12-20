@@ -5,10 +5,11 @@ let folder,busy=false,again=false,syncText='Kein Ordner verbunden.'
 function valid(x){
  const num=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max
  return x&&typeof x.d==='string'&&/^\d{4}-\d\d-\d\d$/.test(x.d)&&shiftDate(x.d,0)===x.d&&(
- x.k==='Ziel'&&num(x.kcal,0,20000)&&num(x.protein,0,1000)&&num(x.work,0,99)&&num(x.mob,0,99)&&[-1,...breakfast].includes(x.b)||
+ x.k==='Ziel'&&['mode','duration','rest'].every(k=>x[k]===undefined||num(x[k],0,k==='rest'?4:2))&&num(x.kcal,0,20000)&&num(x.protein,0,1000)&&num(x.work,0,99)&&num(x.mob,0,99)&&[-1,...breakfast].includes(x.b)||
  x.k==='Essen'&&num(x.s,0,2)&&(x.s?mains:breakfast).includes(x.i)&&typeof x.done==='boolean'||
  x.k==='Mobility'&&num(x.i,0,4)&&!x.rows||
- x.k==='Kraft'&&[0,3].includes(x.i)&&['Passend','Schwer','Leicht'].includes(x.effort)&&Array.isArray(x.rows)&&x.rows.length>0&&x.rows.length<=3&&x.rows.every(r=>num(r.id,0,5)&&num(r.reps,1,1000)&&num(r.sets,1,1000)&&Number.isFinite(r.kg)&&r.kg>=0&&r.kg<=1000))
+ x.k==='Cardio'&&num(x.minutes,1,1440)||
+ x.k==='Kraft'&&[0,3,6].includes(x.i)&&['Passend','Schwer','Leicht'].includes(x.effort)&&Array.isArray(x.rows)&&x.rows.length>0&&x.rows.length<=100&&x.rows.every(r=>num(r.id,0,10)&&num(r.reps,1,1000)&&num(r.sets,1,1000)&&Number.isFinite(r.kg)&&r.kg>=0&&r.kg<=1000))
 }
 function upgrade(items){
  return items.map((x,j)=>({...x,id:x.k==='Ziel'?'goals':x.k==='Essen'?'meal-'+x.d+'-'+x.s:x.id||uid(),t:x.t||Date.now()+j}))
@@ -103,7 +104,7 @@ async function restore(file){
  }
  }catch{alert('Diese Datei konnte nicht eingelesen werden.')}
 }
-function syncPanel(){return '<section><h2>iCloud Drive</h2>'+('showDirectoryPicker' in window?'<p>Erstelle einen eigenen privaten Ordner in iCloud Drive und wähle ihn auf jedem unterstützten Gerät. Alle Einträge werden dort als unverschlüsselte JSON-Dateien gespeichert. Bei geöffneter App erfolgt der Abgleich nach Änderungen und alle 30 Sekunden. iCloud übernimmt den Transport.</p><p id="syncState">'+syncText+'</p><button onclick="connect()">Ordner verbinden / Zugriff erlauben</button><button onclick="disconnect()">Verbindung trennen</button>':'<p>Dieser Browser unterstützt keinen automatischen Ordnerabgleich. Auf dem Mac kannst du Chrome verwenden. Auf dem iPhone überträgst du Dateien manuell über iCloud Drive.</p>')+'</section><section><h2>Datei einlesen</h2><p>Wähle eine eigene Fit-2027-Datei aus iCloud Drive. Beim Import bleiben andere Einträge erhalten.</p><input aria-label="Sicherung" type="file" accept=".json" onchange="restore(this.files[0])"></section>'}
+function syncPanel(){return '<section><h2>iCloud Drive</h2>'+('showDirectoryPicker' in window?'<p>Erstelle einen eigenen privaten Ordner in iCloud Drive und wähle ihn auf jedem unterstützten Gerät. Alle Einträge werden dort als unverschlüsselte JSON-Dateien gespeichert. Bei geöffneter App erfolgt der Abgleich nach Änderungen und alle 30 Sekunden. iCloud übernimmt den Transport.</p><p id="syncState">'+syncText+'</p><button onclick="connect()">Ordner verbinden / Zugriff erlauben</button><button onclick="disconnect()">Verbindung trennen</button>':'<p>Dieser Browser unterstützt keinen automatischen Ordnerabgleich. Auf dem Mac kannst du Chrome verwenden. Auf dem iPhone überträgst du Dateien manuell über iCloud Drive.</p>')+'</section><section><h2>Datei einlesen</h2><p>Wähle eine eigene SMITY- oder Fit-2027-Datei aus iCloud Drive. Beim Import bleiben andere Einträge erhalten.</p><input aria-label="Sicherung" type="file" accept=".json" onchange="restore(this.files[0])"></section>'}
 function startSync(){
  if(!('showDirectoryPicker' in window))return
  handleStore().then(h=>{if(!folder&&h){folder=h;sync()}}).catch(()=>message('Ordner erneut verbinden.'))
