@@ -1,5 +1,7 @@
 const $=s=>document.querySelector(s), key='fit2027.log',day=()=>new Date().toLocaleDateString('sv-SE')
 let log=JSON.parse(localStorage.getItem(key)||'[]'),month=day().slice(0,7)
+let active=0,records=JSON.parse(localStorage.getItem('fit.records')||'null')||upgrade(log)
+persist(records)
 const names=['Kniebeuge','Rudern','Brustdrücken','Beinpresse','Latzug','Schulterdrücken']
 const moves=[
 ['Schulterkreisen','Im Stand beide Schultern langsam nach hinten und dann nach vorne kreisen. Je 6 Kreise.'],
@@ -11,9 +13,9 @@ const moves=[
 const flows=[['Morgenroutine',5,[0,1,2]],['Vor dem Training',6,[0,3,2,4]],['Ganzkörper',15,[0,1,2,3,4,5]],['Abendstretch',20,[1,2,4,5]],['Büropause',5,[0,4,3]]]
 const historyOf=k=>log.filter(x=>x.k===k)
 function gap(k){let last=historyOf(k).at(-1);return last?(Date.parse(day())-Date.parse(last.d))/86400000:Infinity}
-function save(next){
- try{localStorage.setItem(key,JSON.stringify(next))}catch{return alert('Speichern fehlgeschlagen. Bitte Speicherplatz prüfen.')}
- log=next;month=day().slice(0,7);show(2);$('output').textContent='Änderung lokal gespeichert.'
+function save(next,page=2){
+ try{update(next)}catch{return alert('Speichern fehlgeschlagen. Bitte Speicherplatz prüfen.')}
+ month=day().slice(0,7);show(page);$('output').textContent='Änderung lokal gespeichert.'
 }
 function strength(){
  const prev=historyOf('Kraft').at(-1),pause=gap('Kraft'),start=prev?.i===0?3:0
@@ -43,28 +45,30 @@ function mobility(){
 }
 function finish(i){save([...log,{k:'Mobility',d:day(),i}])}
 function report(){
- const entries=log.filter(x=>x.d.startsWith(month)),kraft=entries.filter(x=>x.k==='Kraft'),minutes=entries.reduce((a,x)=>a+(x.k==='Mobility'?flows[x.i][1]:0),0)
+ const count=log.filter(x=>x.d.startsWith(month)&&x.k==='Essen'&&x.done).length,entries=log.filter(x=>x.d.startsWith(month)&&x.k!=='Essen'),kraft=entries.filter(x=>x.k==='Kraft'),minutes=entries.reduce((a,x)=>a+(x.k==='Mobility'?flows[x.i][1]:0),0)
  let trends=names.map((n,id)=>{
  let rows=kraft.flatMap(x=>x.rows).filter(r=>r.id===id),last=rows.at(-1)
  if(!last)return ''
  let first=rows.slice(0,-1).find(r=>r.reps===last.reps),diff=first?last.kg-first.kg:0
  return '<hr><b>'+n+'</b><br>'+last.reps+' Wdh. · '+(first?first.kg+' → '+last.kg+' kg<br>'+(diff===0?'Gewicht gehalten.':Math.abs(+diff.toFixed(3))+' kg '+(diff>0?'mehr':'weniger')+' als beim ersten vergleichbaren Satz.'):'Zuletzt '+last.kg+' kg. Für einen Vergleich fehlt ein weiterer Eintrag mit gleicher Wiederholungszahl.')
  }).join('')
- return '<h1>Monatsbilanz</h1><input aria-label="Monat" type="month" value="'+month+'" onchange="if(this.value){month=this.value;show(2)}"><section class="hero"><div class="row"><div><strong>'+kraft.length+'</strong>Krafttrainings</div><div><strong>'+minutes+' min</strong>Mobility</div></div>'+trends+'</section><h2>Verlauf</h2>'+(entries.length?entries.reverse().map(x=>'<details><summary>'+x.d.split('-').reverse().join('.')+' · '+(x.rows?'Kraft '+(x.i?'B':'A'):flows[x.i][0])+'</summary><p>'+(x.rows?x.rows.map(r=>names[r.id]+' · '+r.sets+' × '+r.reps+' · '+r.kg+' kg').join('<br>')+'<br>'+x.effort:flows[x.i][1]+' Minuten')+'</p><button onclick="removeEntry('+log.indexOf(x)+')">Eintrag löschen</button></details>').join(''):'<p>In diesem Monat gibt es noch keine Einträge.</p>')
+ return '<h1>Monatsbilanz</h1><input aria-label="Monat" type="month" value="'+month+'" onchange="if(this.value){month=this.value;show(2)}"><section class="hero"><div class="row"><div><strong>'+kraft.length+'</strong>Krafttrainings</div><div><strong>'+minutes+' min</strong>Mobility</div></div><p>Als gegessen markiert · '+count+'</p>'+trends+'</section><h2>Verlauf</h2>'+(entries.length?entries.reverse().map(x=>'<details><summary>'+x.d.split('-').reverse().join('.')+' · '+(x.rows?'Kraft '+(x.i?'B':'A'):flows[x.i][0])+'</summary><p>'+(x.rows?x.rows.map(r=>names[r.id]+' · '+r.sets+' × '+r.reps+' · '+r.kg+' kg').join('<br>')+'<br>'+x.effort:flows[x.i][1]+' Minuten')+'</p><button onclick="removeEntry('+log.indexOf(x)+')">Eintrag löschen</button></details>').join(''):'<p>In diesem Monat gibt es noch keine Einträge.</p>')
 }
 function removeEntry(i){if(confirm('Diesen Eintrag vom Gerät löschen?'))save(log.filter((_,j)=>j!==i))}
-function backup(){return '<h1>Deine Daten</h1><section><h2>'+log.length+' Einträge auf diesem Gerät</h2><p>Beim Löschen der Browserdaten kann dein Verlauf verloren gehen. Sichere ihn regelmäßig. Die Datei enthält deine Trainingsdaten im Klartext.</p><button class="cta" onclick="downloadLog()">Datei exportieren</button><p>Wähle „In Dateien sichern“ und dann iCloud Drive. Bei einem Download verschiebe die Datei aus Downloads nach iCloud Drive. Es gibt keine automatische Synchronisierung.</p></section>'}
+function backup(){return syncPanel()+'<h1>Deine Daten</h1><section><h2>'+log.length+' Einträge auf diesem Gerät</h2><p>Beim Löschen der Browserdaten kann dein Verlauf verloren gehen. Sichere ihn regelmäßig. Die Datei enthält deine Trainings- und Ernährungsdaten im Klartext.</p><button class="cta" onclick="downloadLog()">Datei exportieren</button><p>Wähle „In Dateien sichern“ und dann iCloud Drive. Bei einem Download verschiebe die Datei aus Downloads nach iCloud Drive.</p></section>'}
 async function downloadLog(){
- const file=new File([JSON.stringify({version:1,log},null,2)],'Fit2027-'+day()+'.json',{type:'application/json'})
+ const file=new File([JSON.stringify({version:2,records},null,2)],'Fit2027-'+day()+'.json',{type:'application/json'})
  try{if(navigator.canShare?.({files:[file]}))return await navigator.share({files:[file]})}catch(e){if(e.name==='AbortError')return}
  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }
 function show(i){
+ active=i
  $('output').textContent=''
- $('nav').innerHTML=['Training','Mobility','Monat','Daten'].map((n,j)=>'<button aria-current="'+(i===j)+'" onclick="show('+j+')">'+n+'</button>').join('')
- $('main').innerHTML=[strength,mobility,report,backup][i]()
+ $('nav').innerHTML=[0,4,1,2,3].map(j=>'<button aria-current="'+(i===j)+'" onclick="show('+j+')">'+['Training','Mobility','Monat','Daten','Essen'][j]+'</button>').join('')
+ $('main').innerHTML=[strength,mobility,report,backup,nutrition][i]()
  if(!i)$('#work').onsubmit=record
  scrollTo(0,0)
 }
 show(0)
+startSync()
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>$('#status').textContent='● Offline bereit').catch(()=>$('#status').textContent='Offline-Modus nicht verfügbar')
