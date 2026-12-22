@@ -19,6 +19,7 @@ vm.runInNewContext(code+`
  assert.equal(historyOf('Gewicht').length,3)
  $('#wstart').value='90';$('#wgoal').value='70';Weight.setGoal()
  assert(Weight.panel().includes('50 %'))
+ enter(today,'80,2');assert(Weight.panel().includes('49 %'));enter(today,'80')
  for(const n of [7,14,30,90,180,0]){
   Weight.period(n)
   assert(Weight.panel().includes('Ø 81,0 kg aus 2 von 7 Tagen'))

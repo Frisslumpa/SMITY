@@ -46,7 +46,7 @@ const Weight=(()=>{
   if(!g||n==null)return ''
   if(g.start===g.goal)return '<p>Gewicht halten · '+delta(n-g.goal)+' zum Ziel</p>'
   const p=Math.max(0,Math.min(100,(n-g.start)/(g.goal-g.start)*100))
-  return '<div class="row"><b>'+Math.floor(p)+' % zum Ziel</b><span>'+kg(g.goal)+' kg</span></div><progress max="100" value="'+p+'"></progress>'
+  return '<div class="row"><b>'+Math.floor(p+1e-9)+' % zum Ziel</b><span>'+kg(g.goal)+' kg</span></div><progress max="100" value="'+p+'"></progress>'
  }
  function panel(){
   const a=rows(),last=a.at(-1),today=last?.d===day(),g=settings()
