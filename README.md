@@ -1,4 +1,4 @@
-# fit2027
+# SMITY
 Fitness, Nutrition &amp; Mobility Coach
 
 ## SMITY · Gewichtsprotokoll (Offline-Version 8)
