@@ -8,7 +8,13 @@ function schedule(){
  return {phase,rest:distance<2,distance,late:last&&distance>=7,last}
 }
 function trainingOptions(g){
- return '<section><h2>Training</h2>'+[['mode','Schwerpunkt',modes],['arms','Arme · direkte Sätze je Übung',['Normal · 2','Fokus · 3','Leicht · 1']],['duration','Zeit pro Einheit',['45 Minuten','55 Minuten','60 Minuten']],['rest','Pause bei Hauptübungen',['60 s','90 s','120 s','150 s','180 s']]].map(([k,l,a])=>'<label>'+l+'<select name="'+k+'">'+a.map((v,i)=>'<option value="'+i+'" '+(i===(g[k]??({mode:0,arms:0,duration:1,rest:2})[k])?'selected':'')+'>'+v+'</option>').join('')+'</select></label>').join('')+'<p>Die Rotation plant drei Ganzkörpereinheiten und einmal Cardio in acht Tagen. Dein Wochenziel dient als Vergleich. Der Schwerpunkt bestimmt Wiederholungen und Umfang.</p></section>'
+ const choice=(key,title,values,defaultIndex)=>`<fieldset><legend>${title}</legend><div class="gchoices">${values.map((text,i)=>`<label><input type="radio" name="${key}" value="${i}" ${(g[key]??defaultIndex)===i?'checked':''}><span>${text}</span></label>`).join('')}</div></fieldset>`
+ return choice('mode','Schwerpunkt',modes,0)+
+ '<p>Allround verteilt die Belastung ausgewogen. Muskelaufbau setzt auf mehr Wiederholungen, Kraft auf weniger mit höherer Last.</p>'+
+ choice('duration','Zeit im Studio',['45 Min.','55 Min.','60 Min.'],1)+
+ choice('rest','Satzpause bei Hauptübungen',['60 s','90 s','120 s','150 s','180 s'],2)+
+ choice('arms','Direkte Armsätze pro Übung',['2 · Normal','3 · Fokus','1 · Leicht'],0)+
+ '<p>In acht Tagen wechselst du zwischen drei Ganzkörpertrainings, einer Cardioeinheit und vier Ruhetagen.</p>'
 }
 function buildPlan(phase,compact=home&&shortHome){
  const g=prefs(),m=g.mode??0,t=g.duration??1,duration=phase===3?[45,55,60][t]:home?(compact?15:30):[45,55,60][t],back=statusChoice===1||schedule().late

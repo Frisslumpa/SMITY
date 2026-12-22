@@ -61,26 +61,60 @@ const food=[
 [590,43,'150 g Putenhack|1 Stk Möhre|200 g Passierte Tomaten|75 g Vollkornnudeln'],
 [610,36,'180 g Tofu|200 g Brokkoli|20 g Erdnussmus|10 ml Sojasauce|55 g Reis']]
 const breakfast=[21,0,1,2,3,4,5,6],mains=[22,23,24,25,26,...Array.from({length:14},(_,i)=>7+i)]
-const prefs=()=>log.find(x=>x.k==='Ziel')||{kcal:0,protein:0,work:0,mob:0,b:21}
+// Preserve the former implicit breakfast only on existing installations.
+if(localStorage.getItem('smity.firstBreakfast')===null)
+ localStorage.setItem('smity.firstBreakfast',localStorage.getItem('fit.device')?'21':'-1')
+const prefs=()=>log.find(x=>x.k==='Ziel')||{kcal:0,protein:0,work:0,mob:0,b:localStorage.getItem('smity.firstBreakfast')==='21'?21:-1}
 const plan=(d,s)=>mealAt(d,s)?.i??(!s&&prefs().b!==-1?prefs().b:s*7+weekday(d))
 function totals(d,done=false){
  return slots.reduce((a,_,s)=>{if(!done||mealAt(d,s)?.done){let f=food[plan(d,s)];a[0]+=f[0];a[1]+=f[1]}return a},extraTotals(d))
 }
-function progress(d){
- let g=prefs(),p=totals(d),e=totals(d,true)
- return '<section><small>TAGESPLAN · SCHÄTZWERTE</small><h2>'+p[0]+' kcal · '+p[1]+' g Eiweiß</h2>Gegessen · '+e[0]+' kcal · '+e[1]+' g Eiweiß<p>'+[['kcal',g.kcal],['g Eiweiß',g.protein]].map(([u,n],j)=>n?'Ziel '+n+' '+u+' · '+(p[j]===n?'erreicht':Math.abs(n-p[j])+' '+u+(p[j]>n?' darüber':' darunter')):'').filter(Boolean).join('<br>')+'</p><button onclick="show(5)">Ziele bearbeiten</button></section>'
-}
 function options(ids,id){return ids.map(i=>'<option value="'+i+'" '+(id===i?'selected':'')+'>'+(i===-1?'Täglich wechseln':meals[i][0])+'</option>').join('')}
 function goals(){
- let g=prefs(),start=shiftDate(day(),-weekday(day()))
- return '<h1>Meine Ziele</h1><p>Für dieses Gerät und deine Sicherungen. Verwende pro Person einen eigenen Browser oder ein eigenes Profil und einen getrennten Ordner.</p>'+progress(day())+'<form onsubmit="setGoals(event)">'+trainingOptions(g)+'<section><h2>Ernährung pro Tag</h2>'+[['kcal','Kalorien (kcal)'],['protein','Eiweiß (g)'],['work','Krafttrainings pro Woche'],['mob','Mobility-Einheiten pro Woche']].map(([key,l],i)=>'<label>'+l+(i>=2?' · bisher '+historyOf(i===2?'Kraft':'Mobility').filter(x=>x.d>=start&&x.d<=day()).length:'')+'<input type="number" min="1" max="'+[20000,1000,99,99][i]+'" name="'+key+'" value="'+(g[key]||'')+'" placeholder="Optional"></label>').join('')+'<label>Standardfrühstück<select name="b">'+options([-1,...breakfast],g.b)+'</select></label><p>Gilt für alle Tage ohne eigene Frühstücksauswahl. Deine Ziele dienen zum Vergleich mit den geplanten Portionen.</p><button class="cta">Ziele speichern</button></section></form>'
+ const g=prefs(),w=historyOf('Gewichtsziel')[0],today=day(),start=shiftDate(today,-weekday(today))
+ const count=k=>historyOf(k).filter(x=>x.d>=start&&x.d<=today).length
+ const field=(k,l,max)=>`<label>${l}<input name="${k}" type="number" inputmode="numeric" min="1" max="${max}" placeholder="Offen" value="${g[k]||''}"></label>`
+ const metric=(title,val,target,unit='')=>`<div><small>${title}</small><b>${val}${target?' / '+target:''}${unit}</b>${target?'<progress max="'+target+'" value="'+val+'"></progress>':''}</div>`
+ const eaten=totals(today,true),saved=historyOf('Ziel').length
+ return `<h1>Meine Ziele</h1>
+ <section class="gsummary"><small>DIESE WOCHE</small><div class="gpair">${metric('Kraft',count('Kraft'),g.work)}${metric('Mobility',count('Mobility'),g.mob)}</div>
+ <small>HEUTE GEGESSEN</small><div class="gpair">${metric('Kalorien',eaten[0],g.kcal,' kcal')}${metric('Eiweiß',eaten[1],g.protein,' g')}</div></section>
+ <form id="goalForm" onsubmit="setGoals(event)">
+ <p>${saved?'Tippe auf einen Bereich, um ihn anzupassen.':'Tippe auf einen Bereich. Alle Zahlenfelder sind optional.'}</p>
+ <details><summary>Training<span>${modes[g.mode??0]} · ${[45,55,60][g.duration??1]} Min.</span></summary>${trainingOptions(g)}</details>
+ <details><summary>Wochenziele<span>${g.work||g.mob?(g.work||'–')+' × Kraft · '+(g.mob||'–')+' × Mobility':'Noch offen'}</span></summary>
+ <div class="gpair">${field('work','Kraft',99)}${field('mob','Mobility',99)}</div><p>Einheiten pro Woche, jeweils ab Montag. Die Rotation bleibt gleich.</p></details>
+ <details><summary>Ernährung<span>${g.kcal?g.kcal+' kcal':'Kalorien offen'} · ${g.protein?g.protein+' g Eiweiß':'Eiweiß offen'}</span></summary>
+ <div class="gpair">${field('kcal','Kalorien · kcal',20000)}${field('protein','Eiweiß · g',1000)}</div>
+ <label>Frühstück<select name="b">${options([-1,...breakfast],g.b)}</select></label>
+ <p>Die Tagesziele helfen beim Vergleich und beim Sortieren der Rezepte. Einzeln gewählte Mahlzeiten bleiben erhalten.</p></details>
+ <details><summary>Gewicht<span>${w?w.start+' → '+w.goal+' kg':'Optional'}</span></summary>
+ <div class="gpair">${['Start','Ziel'].map((l,i)=>'<label>'+l+' · kg<input name="mass'+i+'" inputmode="decimal" placeholder="Offen" value="'+(w?(i?w.goal:w.start):'')+'"></label>').join('')}</div>
+ <p>Gleiche Werte bedeuten Gewicht halten. Unter Training findest du dein Wiegeprotokoll.</p></details>
+ <div class="gsave"><button class="cta">Ziele speichern</button></div>
+ </form>`
 }
 function setGoals(e){
  e.preventDefault()
- let g={k:'Ziel',d:day()}
- for(let [k,v] of new FormData(e.target))g[k]=Number(v)
- save([...log.filter(x=>x.k!=='Ziel'),g],5)
+ const form=e.target,g={k:'Ziel',d:day()},data=new FormData(form)
+ for(const k of ['mode','arms','duration','rest','kcal','protein','work','mob','b'])g[k]=Number(data.get(k))
+ const [start,goal]=['mass0','mass1'].map(k=>Number(data.get(k).trim().replace(',','.')))
+ const old=historyOf('Gewichtsziel')[0]
+ let next=log.filter(x=>x.k!=='Ziel')
+ if(start||goal||old||Number.isNaN(start)||Number.isNaN(goal)){
+  if(!Weight.valid(start)||!Weight.valid(goal)){
+   form.elements.mass0.closest('details').open=true
+   form.elements[Weight.valid(start)?'mass1':'mass0'].focus()
+   return alert('Bitte Start und Ziel gemeinsam in kg eintragen.')
+  }
+  if(!old||old.start!==start||old.goal!==goal)next.push({k:'Gewichtsziel',d:day(),start,goal})
+ }
+ save([...next,g],5)
 }
+document.addEventListener('invalid',e=>{
+ const group=e.target.closest?.('#goalForm details')
+ if(group)group.open=true
+},true)
 function basket(ids){
  let list=new Map()
  for(let id of ids)for(let line of food[id][2].split('|')){
